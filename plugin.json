@@ -15,7 +15,7 @@
     "aliases": [
       "gb"
     ],
-    "help": "maw grokbot <status|agents|open|send|read|chat|tui|launch> — text chat with Grok Bot agents"
+    "help": "maw grokbot <status|agents|open|send|read|chat|tui|desk|launch> — text chat with Grok Bot agents"
   },
   "weight": 50,
   "runtime": "bun-dev",

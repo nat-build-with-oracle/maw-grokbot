@@ -31,6 +31,8 @@ maw grokbot chat <text...>          send, wait for the agent's reply, print it
                                     [--timeout S] default 180 · progress on stderr
 maw grokbot tui                    interactive chat: agents · transcript · composer
                                     (polls every 1.5s; tab pane · ↵ send/open · ctrl+c quit)
+maw grokbot desk                   native macOS window: the same, as an app (see below)
+                                    [--port N] default 4777 · [--no-window] serve only
 ```
 
 One round trip:
@@ -103,3 +105,35 @@ DOM selectors live in `lib/dom.ts`; a Grok Bot UI update should only touch that 
 - `send` leaves the text as a draft (no message) when the send button is missing or disabled.
 - Alternative transport, not wired here: the omx-grokbot bridge
   (`nat-build-with-oracle/omx-grokbot`) sends through the headless gateway on grokbot1 over SSH.
+
+## Desk — the native window
+
+`maw grokbot desk` opens **Grok Desk**, a window of its own with everything the
+`tui` does: the agents sidebar (⌘K to filter, ⌘1–9 to jump), the transcript with
+replies that stream in as the app writes them, a composer (↵ send, ⇧↵ new line)
+and the send stages as a track — `Sent · row N` → `Thinking 12s` → `Reply 42s`,
+or `Stalled` with the last row. Dark theme, Lucide icons, Schibsted Grotesk /
+Newsreader / DM Mono (all vendored, nothing loads from the network).
+
+```
+maw grokbot desk              # first run builds the window shell with swiftc (~3s)
+maw grokbot desk --no-window  # serve only; open the printed http://127.0.0.1:4777/ yourself
+```
+
+Why a Bun server plus a small Swift shell, not Electrobun: the CDP code is already
+Bun/TypeScript, so the server is a thin skin over `lib/session.ts`. The shell
+(`desk/shell/GrokDesk.swift`, ~130 lines of AppKit + WKWebView) is a real native
+window with traffic lights, ⌘C/⌘V, ⌘R and window-state restore, needs no download and
+no extra runtime — only the Xcode command-line tools the machine already has.
+
+Local only: the server binds 127.0.0.1, answers only loopback `Host` headers, and the
+API needs a per-launch token that only the served page carries; the window refuses to
+navigate anywhere else. Nothing is published. The app must be running with its CDP
+port (`maw grokbot launch`) — the desk never starts it, it reconnects by itself.
+
+```
+desk/web/      index.html · style.css · app.js · icons/ (Lucide, ISC) · fonts/
+desk/shell/    GrokDesk.swift · AppIcon.icns   → built to desk/build/Grok Desk.app (ignored)
+lib/session.ts the CDP poller: snapshot → SSE, send, open (trusted click), ReplyWatch stages
+lib/desk-server.ts  static + /api/events (SSE) + /api/send + /api/open
+```
