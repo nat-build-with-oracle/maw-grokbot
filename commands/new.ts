@@ -9,7 +9,7 @@
  *   to be the active conversation → (optional) send the soul.
  */
 import { Cdp } from "../lib/cdp";
-import { MODAL_SEL, sendExpr } from "../lib/dom";
+import { MODAL_SEL, rosterRowsExpr, sendExpr } from "../lib/dom";
 import { flagValue, oracleName, positionals } from "../lib/names";
 import type { CommandMeta } from "../lib/command-types";
 
@@ -34,7 +34,7 @@ const NEW_BTN = center('button[aria-label="New Bot"]', '!e.closest("[data-agent-
 // and on 1.4.0 the name went there (the modal lost role=dialog) — Create then stayed disabled
 const NAME_IN = center('input[aria-label="Bot name"]', `!!e.closest(${JSON.stringify(MODAL_SEL)})`);
 const CREATE = center("button", `!!e.closest(${JSON.stringify(MODAL_SEL)}) && /^create$/i.test(e.innerText.trim()) && !e.disabled`);
-const ROW_NAMES = `[...document.querySelectorAll(".sand-agents-list__list [data-agent-id]")].map(b => (b.getAttribute("aria-label") || "").split(",")[0].trim())`;
+export const ROW_NAMES = `${rosterRowsExpr}.map(b => (b.getAttribute("aria-label") || "").split(",")[0].trim())`;
 const headerHas = (name: string) => `[...document.querySelectorAll("*")].some(e => e.offsetParent && e.children.length === 0 && (e.textContent || "").trim() === ${JSON.stringify(name)} && e.getBoundingClientRect().top < 90)`;
 
 export async function run(log: (s: string) => void, args: string[]) {

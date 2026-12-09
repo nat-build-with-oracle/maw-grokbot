@@ -7,9 +7,11 @@
  *   send       button[aria-label="Send message"]
  *   transcript .sand-virtual-transcript__row.sand-transcript-row
  *   text       .sand-message-prose
- *   roster     .sand-agents-list__list [data-agent-id], name = first comma
- *              part of aria-label ("Relic5, Unread activity") — role/aria
- *              attrs come and go with app state, so never key on them
+ *   roster     .sand-pinned-grid__tiles [data-agent-id] (pinned cards, sidebar
+ *              top) then .sand-agents-list__list [data-agent-id]; pinned grid
+ *              verified Grok Bot 1.9.0, 2026-12-09; name = first comma part of
+ *              aria-label ("Relic5, Unread activity") — role/aria attrs come and
+ *              go with app state, so never key on them
  */
 
 const COMPOSER = ".ProseMirror.sand-prompt-field";
@@ -19,12 +21,14 @@ const ROW = ".sand-transcript-row";
 /** A modal dialog: Grok Bot ≤1.3 used role=dialog, 1.4.0 uses aria-modal=true (2026-12-01). */
 export const MODAL_SEL = "[role=dialog],[aria-modal=true]";
 
-const ROSTER_ROW = ".sand-agents-list__list [data-agent-id]";
+const ROSTER_ROW = [".sand-pinned-grid__tiles [data-agent-id]", ".sand-agents-list__list [data-agent-id]"];
+/** roster rows, pinned cards first: one query per selector, since a selector list returns document order */
+export const rosterRowsExpr = `${JSON.stringify(ROSTER_ROW)}.flatMap(sel => [...document.querySelectorAll(sel)])`;
 /** active agent name from the chat header */
 export const activeAgentExpr = `(() => {
   // the app's own title is "Grok Bot" — but so is one agent. A header text that is a
   // roster name is an agent, whatever it says; anything else called "Grok Bot" is the app.
-  const names = new Set([...document.querySelectorAll(${JSON.stringify(ROSTER_ROW)})]
+  const names = new Set(${rosterRowsExpr}
     .map(b => (b.getAttribute("aria-label") || b.textContent.trim()).split(",")[0].trim()));
   // the chat panel's own header: scope from the details button upward
   const panel = [...document.querySelectorAll("button")]
@@ -55,7 +59,7 @@ export const agentsExpr = `(() => {
     return label.split(",")[0].trim();
   };
   const seen = new Map();
-  for (const b of document.querySelectorAll(${JSON.stringify(ROSTER_ROW)})) {
+  for (const b of ${rosterRowsExpr}) {
     const name = nameOf(b);
     if (!name || name.length > 60) continue;
     if (!seen.has(name)) seen.set(name, b.getAttribute("aria-selected") === "true");
@@ -69,7 +73,7 @@ export const openExpr = (name: string) => `(() => {
     const label = b.getAttribute("aria-label") || b.textContent.trim();
     return label.split(",")[0].trim();
   };
-  const rows = [...document.querySelectorAll(${JSON.stringify(ROSTER_ROW)})];
+  const rows = ${rosterRowsExpr};
   const row = rows.find(b => nameOf(b).toLowerCase().startsWith(${JSON.stringify(name.toLowerCase())}));
   if (!row) return { clicked: false, known: [...new Set(rows.map(nameOf))] };
   row.click();
@@ -85,7 +89,7 @@ export const rowCenterExpr = (name: string) => `(() => {
     const label = b.getAttribute("aria-label") || b.textContent.trim();
     return label.split(",")[0].trim();
   };
-  const rows = [...document.querySelectorAll(${JSON.stringify(ROSTER_ROW)})];
+  const rows = ${rosterRowsExpr};
   const row = rows.find(b => nameOf(b).toLowerCase().startsWith(${JSON.stringify(name.toLowerCase())}));
   if (!row) return { found: false, known: [...new Set(rows.map(nameOf))] };
   row.scrollIntoView({ block: "center" });

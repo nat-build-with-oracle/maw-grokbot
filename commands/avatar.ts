@@ -35,8 +35,11 @@ const inEditor = (text: string, leaf = false) => at(`(() => { const ed = ${EDITO
 const DROP_ZONE = at(`(() => { const ed = ${EDITOR}; return ed && [...ed.querySelectorAll("*")].find(e => e.offsetParent && e.children.length === 0 && /^Drag, drop/.test(e.innerText || "")); })()`);
 const NAME_VALUE = `(() => { const e = [...document.querySelectorAll('input[aria-label="Bot name"]')].find(e => e.offsetParent && !e.closest("[role=dialog],[aria-modal=true]")); return e ? e.value : null; })()`;
 
+// list rows only: the photo check below reads the list row, so pinned cards are not handled yet
+const listRow = (name: string) => `[...document.querySelectorAll(".sand-agents-list__list [data-agent-id]")].find(b => (b.getAttribute("aria-label") || "").split(",")[0].trim().toLowerCase() === ${JSON.stringify(name.toLowerCase())})`;
+const inList = (name: string) => `!!${listRow(name)}`;
 // what the roster row shows for this bot: an uploaded photo is sand-avatar://photo/…, a character is an inline SVG
-const rowAvatarSrc = (name: string) => `(() => { const b = [...document.querySelectorAll(".sand-agents-list__list [data-agent-id]")].find(b => (b.getAttribute("aria-label") || "").split(",")[0].trim().toLowerCase() === ${JSON.stringify(name.toLowerCase())}); const i = b && b.querySelector("img"); return i ? i.src : null; })()`;
+const rowAvatarSrc = (name: string) => `(() => { const b = ${listRow(name)}; const i = b && b.querySelector("img"); return i ? i.src : null; })()`;
 export const isPhoto = (src: string | null | undefined) => !!src && src.startsWith("sand-avatar://photo/");
 
 export function pickShape(s: string | undefined): string | undefined {
@@ -58,6 +61,7 @@ export async function run(log: (s: string) => void, args: string[]) {
 
   const cdp = await Cdp.connect();
   try {
+    if (!(await cdp.ev<boolean>(inList(name)))) throw new Error(`no bot named "${name}"`);
     const row = await cdp.ev<{ found?: boolean; x?: number; y?: number }>(rowCenterExpr(name));
     if (!row?.found || typeof row.x !== "number" || typeof row.y !== "number") throw new Error(`no bot named "${name}"`);
     await cdp.clickAt(row.x, row.y);

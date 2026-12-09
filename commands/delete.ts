@@ -15,6 +15,7 @@ export const meta: CommandMeta = {
   help: "delete <name|id>... [--all] [--yes]   delete agents for good (dry run without --yes)",
 };
 
+// list rows only, on purpose: --all must never reach a pinned agent
 const ROW = ".sand-agents-list__list [data-agent-id]";
 interface Row { id: string; name: string }
 interface Pt { x: number; y: number }
