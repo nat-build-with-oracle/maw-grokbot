@@ -45,17 +45,49 @@ export async function pageTarget(): Promise<PageTarget> {
     );
   }
   if (!Array.isArray(list)) throw new Error("unexpected /json/list payload");
-  const page = list.find(
-    (t: unknown) =>
-      isRawTarget(t) && t.type === "page" &&
-      /Grok\s*Bot|app\.asar/i.test(`${String(t.title)} ${String(t.url)}`),
-  );
-  if (!page) throw new Error(`no Grok Bot page target on ${cdpEndpoint()} (targets: ${list.length})`);
-  const { id, title, url, webSocketDebuggerUrl } = page;
-  if (typeof id !== "string" || typeof webSocketDebuggerUrl !== "string") {
-    throw new Error("page target missing id or websocket url");
+  const candidates = mainCandidates(list);
+  if (!candidates.length) throw new Error(`no Grok Bot page target on ${cdpEndpoint()} (targets: ${list.length})`);
+  return candidates.length === 1 ? candidates[0]! : await largestWindow(candidates);
+}
+
+/**
+ * The page targets that can be the app's main window, best first. Grok Bot opens an element-pick overlay on every
+ * display (spotlight/element-pick-overlay, title "Sand") and a small second index.html window; the overlays carry
+ * app.asar in their URL too, so "the first page that matches" read an empty overlay: no agent rows, no composer
+ * (2026-12-13, eight overlays on four displays before the main window in /json/list).
+ */
+export function mainCandidates(list: unknown[]): PageTarget[] {
+  const pages: PageTarget[] = [];
+  for (const t of list) {
+    if (!isRawTarget(t) || t.type !== "page" || typeof t.id !== "string" || typeof t.webSocketDebuggerUrl !== "string") continue;
+    const title = String(t.title ?? "");
+    const url = String(t.url ?? "");
+    if (!/Grok\s*Bot|app\.asar/i.test(`${title} ${url}`) || /element-pick-overlay|\/spotlight\//i.test(url)) continue;
+    pages.push({ id: t.id, title, url, ws: t.webSocketDebuggerUrl });
   }
-  return { id, title: String(title ?? ""), url: String(url ?? ""), ws: webSocketDebuggerUrl };
+  const main = pages.filter((p) => /\/renderer\/index\.html(?:[?#]|$)/.test(p.url));
+  return main.length ? main : pages;
+}
+
+/** Several main-window candidates: the biggest window is the app (the small one holds no agent list). */
+async function largestWindow(candidates: PageTarget[]): Promise<PageTarget> {
+  let best = candidates[0]!;
+  let bestArea = -1;
+  for (const c of candidates) {
+    let area = 0;
+    try {
+      const cdp = await Cdp.connect(c);
+      try {
+        area = Number(await cdp.ev<number>("innerWidth * innerHeight")) || 0;
+      } finally {
+        cdp.close();
+      }
+    } catch {
+      // a window that does not answer is not the one to drive
+    }
+    if (area > bestArea) [best, bestArea] = [c, area];
+  }
+  return best;
 }
 
 interface EvalResult {
